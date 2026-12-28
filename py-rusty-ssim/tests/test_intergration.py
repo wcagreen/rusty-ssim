@@ -131,6 +131,50 @@ def temp_large_ssim_file(large_ssim_content):
     os.unlink(f.name)
 
 
+@pytest.mark.parametrize("condense_segments", [False, True])
+def test_ivi_overflow_segments_join_to_correct_leg(tmp_path, condense_segments):
+    lines = ssim_content_generator(flight_count=1, ivi_count=2).splitlines()
+    leg = next(line for line in lines if line.startswith("3") and line[9:11] == "01")
+    segment = next(
+        line for line in lines if line.startswith("4") and line[9:11] == "01"
+    )
+    overflow_leg = leg[:127] + "1" + leg[128:]
+    overflow_segment = segment[:27] + "1" + segment[28:]
+    file_path = tmp_path / "overflow.ssim"
+    file_path.write_text(
+        "\n".join([lines[0], lines[1], leg, overflow_leg, overflow_segment, lines[-1]]),
+        encoding="ascii",
+    )
+
+    df = rustyssim.parse_ssim_to_dataframe(
+        str(file_path), condense_segments=condense_segments
+    )
+    assert len(df) == 2
+    rows = {
+        row["itinerary_variation_identifier_overflow"]: row
+        for row in df.to_dicts()
+    }
+    assert set(rows) == {" ", "1"}
+    if condense_segments:
+        assert rows[" "]["segment_data"] is None
+        assert [
+            item["data_element_identifier"] for item in rows["1"]["segment_data"]
+        ] == ["050"]
+    else:
+        assert rows[" "]["data_element_identifier"] is None
+        assert rows["1"]["data_element_identifier"] == "050"
+
+    _, flights, segments = rustyssim.split_ssim_to_dataframes(str(file_path))
+    keys = dict(
+        zip(
+            flights["itinerary_variation_identifier_overflow"].to_list(),
+            flights["flight_designator"].to_list(),
+        )
+    )
+    assert segments["flight_designator"].to_list() == [keys["1"]]
+    assert keys["1"] != keys[" "]
+
+
 def test_parse_ssim_to_dataframe(temp_ssim_file):
     """Test parsing SSIM to single DataFrame"""
     df = rustyssim.parse_ssim_to_dataframe(temp_ssim_file)

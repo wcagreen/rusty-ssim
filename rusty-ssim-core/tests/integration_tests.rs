@@ -229,6 +229,74 @@ mod integration_tests {
     use super::*;
 
     #[test]
+    fn test_ivi_overflow_segments_join_to_correct_leg() {
+        let content = ssim_file_generator(1, 2);
+        let lines: Vec<_> = content.lines().collect();
+        let leg = lines
+            .iter()
+            .find(|line| line.starts_with('3') && &line[9..11] == "01")
+            .unwrap();
+        let segment = lines
+            .iter()
+            .find(|line| line.starts_with('4') && &line[9..11] == "01")
+            .unwrap();
+        let mut overflow_leg = leg.to_string();
+        overflow_leg.replace_range(127..128, "1");
+        let mut overflow_segment = segment.to_string();
+        overflow_segment.replace_range(27..28, "1");
+        let file_content = [
+            lines[0],
+            lines[1],
+            leg,
+            &overflow_leg,
+            &overflow_segment,
+            lines.last().unwrap(),
+        ]
+        .join("\n");
+        let temp_dir = TempDir::new().unwrap();
+        let file_path = temp_dir.path().join("overflow.ssim");
+        fs::write(&file_path, file_content).unwrap();
+
+        for condensed in [false, true] {
+            let df = ssim_to_dataframe(
+                file_path.to_str().unwrap(),
+                Some(10000),
+                Some(8192),
+                Some(condensed),
+                Some(condensed),
+            )
+            .unwrap();
+            assert_eq!(df.height(), 2);
+            let overflows = df
+                .column("itinerary_variation_identifier_overflow")
+                .unwrap()
+                .str()
+                .unwrap();
+            let column = if condensed {
+                "segment_data"
+            } else {
+                "data_element_identifier"
+            };
+            let values = df.column(column).unwrap().str().unwrap();
+
+            for row in 0..df.height() {
+                match overflows.get(row).unwrap() {
+                    " " => assert_eq!(
+                        values.get(row),
+                        None,
+                        "ordinary IVI must not receive the segment"
+                    ),
+                    "1" => {
+                        let value = values.get(row).expect("overflow IVI must receive the segment");
+                        assert!(value.contains("050"), "unexpected segment: {value}");
+                    }
+                    overflow => panic!("unexpected overflow: {overflow}"),
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_ssim_to_dataframe_success() {
         let (file_path, _temp_dir) = create_temp_ssim_file(10, 2, false);
 

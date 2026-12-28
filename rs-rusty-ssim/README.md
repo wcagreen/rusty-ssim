@@ -21,14 +21,14 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-rustyssim = "0.6.0"
+rustyssim = "0.6.3"
 ```
 
 If you need additional Polars features (e.g., `csv`, `sql`), add it alongside:
 
 ```toml
 [dependencies]
-rustyssim = "0.6.0"
+rustyssim = "0.6.3"
 polars = { version = "0.53.0", features = ["csv", "sql"] }
 ```
 

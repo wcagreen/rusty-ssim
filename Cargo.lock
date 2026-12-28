@@ -461,7 +461,7 @@ checksum = "c8d4a3bb8b1e0c1050499d1815f5ab16d04f0959b233085fb31653fbfc9d98f9"
 
 [[package]]
 name = "cli-rusty-ssim"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "clap",
  "rusty-ssim-core",
@@ -2431,7 +2431,7 @@ dependencies = [
 
 [[package]]
 name = "py-rusty-ssim"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "pyo3",
  "pyo3-polars",
@@ -2944,7 +2944,7 @@ checksum = "8a0d197bd2c9dc6e53b84da9556a69ba4cdfab8619eb41a8bd1cc2027a0f6b1d"
 
 [[package]]
 name = "rusty-ssim-core"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "polars",
  "polars-testing",
@@ -2956,7 +2956,7 @@ dependencies = [
 
 [[package]]
 name = "rustyssim"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "polars",
  "polars-testing",
