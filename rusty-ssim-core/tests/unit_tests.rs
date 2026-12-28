@@ -143,4 +143,29 @@ mod parser_tests {
         assert_eq!(record.record_type, '4');
         assert_eq!(record.record_serial_number, "000006");
     }
+
+    #[test]
+    fn test_segment_flight_designator_uses_ivi_overflow_not_data() {
+        let carrier_line = "2UXX  0008S18 25MAR1827OCT1813OCT17                                    P                                                                                                                      1301000002";
+        let carrier = parse_carrier_record(carrier_line).unwrap();
+        let flight_line = "3 XX   130101J28MAR1803APR18 2      KEF05100510+0000  AMS08000800+0200  73HY                                                             XY   13                            Y189VV738H189         000003";
+        let segment_line = "4 XX   130101J              AB050AMSGRQKL 2562                                                                                                                                                    000006";
+
+        for (overflow, data_byte) in [("1", " "), ("2", "X"), (" ", "1")] {
+            let mut flight_line = flight_line.to_string();
+            flight_line.replace_range(127..128, overflow);
+            let mut segment_line = segment_line.to_string();
+            segment_line.replace_range(27..28, overflow);
+            segment_line.replace_range(127..128, data_byte);
+
+            let flight = parse_flight_record_legs(&flight_line, &carrier).unwrap();
+            let segment = parse_segment_record(&segment_line, &carrier).unwrap();
+
+            assert_eq!(segment.itinerary_variation_identifier_overflow, overflow);
+            assert_eq!(
+                segment.flight_designator, flight.flight_designator,
+                "overflow {overflow:?} must match regardless of data byte {data_byte:?}"
+            );
+        }
+    }
 }

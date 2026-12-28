@@ -144,6 +144,65 @@ mod cli_tests {
     use std::fs;
 
     #[test]
+    fn test_cli_csv_ivi_overflow_segments_join_to_correct_leg() {
+        let lines: Vec<_> = SAMPLE_SSIM_DATA.lines().collect();
+        let carrier = lines.iter().find(|line| line.starts_with('2')).unwrap();
+        let leg = lines
+            .iter()
+            .find(|line| line.starts_with("3 XX   130101"))
+            .unwrap();
+        let segment = lines
+            .iter()
+            .find(|line| line.starts_with("4 XX   130101"))
+            .unwrap();
+        let mut overflow_leg = leg.to_string();
+        overflow_leg.replace_range(127..128, "1");
+        let mut overflow_segment = segment.to_string();
+        overflow_segment.replace_range(27..28, "1");
+        let content = [*carrier, *leg, &overflow_leg, &overflow_segment].join("\n");
+        let temp_file = create_temp_ssim_file(&content);
+        let temp_dir = TempDir::new().unwrap();
+        let output_path = temp_dir.path().join("overflow.csv");
+        let output = Command::new(env!("CARGO_BIN_EXE_cli-rusty-ssim"))
+            .args([
+                "csv",
+                "--ssim-path",
+                temp_file.path().to_str().unwrap(),
+                "--output-path",
+                output_path.to_str().unwrap(),
+            ])
+            .output()
+            .expect("Failed to execute CLI command");
+        assert!(
+            output.status.success(),
+            "CLI command failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+
+        let csv = fs::read_to_string(output_path).unwrap();
+        let mut lines = csv.lines();
+        let headers: Vec<_> = lines.next().unwrap().split(',').collect();
+        let overflow_index = headers
+            .iter()
+            .position(|header| *header == "itinerary_variation_identifier_overflow")
+            .unwrap();
+        let dei_index = headers
+            .iter()
+            .position(|header| *header == "data_element_identifier")
+            .unwrap();
+        let rows: Vec<Vec<_>> = lines.map(|line| line.split(',').collect()).collect();
+        assert_eq!(rows.len(), 2);
+        for row in rows {
+            assert_eq!(row.len(), headers.len());
+            match row[overflow_index].trim_matches('"') {
+                " " => assert_eq!(row[dei_index], ""),
+                "1" => assert_eq!(row[dei_index].trim_matches('"'), "050"),
+                overflow => panic!("unexpected overflow: {overflow:?}"),
+            }
+        }
+    }
+
+    #[test]
     fn test_cli_csv_command() {
         let temp_file = create_temp_ssim_file(SAMPLE_SSIM_DATA);
         let temp_dir = TempDir::new().expect("Failed to create temp directory");

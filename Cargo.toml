@@ -16,4 +16,4 @@ polars-testing = { version = "0.55.2" }
 tempfile = { version = "3.27.0" }
 serde = "1.0.229"
 rand = { version = "0.10.2" }
-rusty-ssim-core = { version = "0.6.2", path="./rusty-ssim-core"}
+rusty-ssim-core = { version = "0.6.3", path="./rusty-ssim-core"}
